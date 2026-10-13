@@ -5,8 +5,8 @@
   - 数据目录：环境变量 LWQUANT_CACHE_DIR > EXE 同级 data/（源码运行：params.yaml data.cache_dir > data/cache）
   - HARNESS：若存在 harness/ 运行时且系统有 Node.js → 自动启动（DSH_HOME=harness/home）
     · 首次使用：把 harness/home/.credentials.yaml.example 复制为 .credentials.yaml
-      并填入 DeepSeek API Key（先接 AI 的 API，AI 会协助你接入其余数据源 API）
-    · 没有 Node.js 时跳过 HARNESS（量化系统照常运行）
+      并填入 DeepSeek API Key（AI personas 与 HARNESS 对话共用）
+    · 没有 Node.js 时跳过 HARNESS（量化系统照常运行）；退出时一并结束 HARNESS 进程
   - 浏览器：自动打开 量化门户 http://127.0.0.1:8787（HARNESS GUI 为 3080，可手动打开）
 """
 import os
@@ -87,23 +87,27 @@ def main():
         os.environ["LWQUANT_CACHE_DIR"] = str(base / "data" if getattr(sys, "frozen", False) else CACHE_DIR)
     data_dir = os.environ["LWQUANT_CACHE_DIR"]
     print(f"[QuantDeck] 数据目录: {data_dir}")
-    if not (Path(data_dir) / "bars.db").exists():
-        print("[QuantDeck] 提示: 未检测到 bars.db —— 请先获取数据（docs/快速开始.md §3），或使用演示数据模式")
+    if not (Path(data_dir) / "markets").exists():
+        print("[QuantDeck] 提示: 未检测到 US / MY 数据 —— 先运行 python data/market_update.py（见 docs/markets-data.md）")
 
-    start_harness(base)                 # HARNESS（可选，:3080）
+    from deck.deck_server import Handler, PORT, Server
+
+    try:
+        srv = Server(("127.0.0.1", PORT), Handler)   # bind first: a busy port fails here, before "started"
+    except OSError as e:
+        print(f"[QuantDeck] 端口 {PORT} 已被占用（{e}）—— 已有一个服务在运行？先关闭它（Ctrl+C）再启动。")
+        sys.exit(1)
+    harness = start_harness(base)       # HARNESS（可选，:3080）
     threading.Thread(target=_open_browsers, daemon=True).start()
-
-    from deck.deck_server import Handler, PORT
-    from http.server import ThreadingHTTPServer
-
     print(f"[QuantDeck] 量化系统已启动: http://127.0.0.1:{PORT}  （Ctrl+C 退出）")
-    srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         srv.server_close()
+        if harness is not None:
+            harness.terminate()         # don't leave HARNESS holding :3080 for the next start
 
 
 if __name__ == "__main__":
