@@ -16,7 +16,7 @@ risk/risk_agent.py — Risk Agent（M4 纪律引擎核心，第15课原文落地
 
 审核顺序（原文 check_order）：熔断 → 回撤 → 单笔 → 标的集中度 → 行业 → 总仓位
 
-参数来源：config/params.yaml risk 段（M4 前已配置：三层回撤 5/10/15%、ATR 2×等）
+参数来源：config/broker.yaml risk 段（strategy/market_orders.py 传入）
 """
 from dataclasses import dataclass
 from enum import Enum
@@ -24,8 +24,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-import numpy as np
-from scipy import stats
 
 
 class Decision(Enum):
@@ -46,7 +44,7 @@ class RiskAgent:
     """风险控制 Agent - 拥有一票否决权（M4 纪律引擎核心）"""
 
     def __init__(self, config: dict, audit_log: Optional[Path] = None):
-        # ---- 硬约束（来自 params.yaml risk 段）----
+        # ---- 硬约束（来自 broker.yaml risk 段）----
         self.max_single_position = config.get("max_position_pct", 0.10)   # 单笔上限 10%
         self.max_symbol_exposure = config.get("max_symbol_exposure", 0.20)  # 单标的 20%
         self.max_sector_exposure = config.get("max_industry_pct", 0.30)    # 行业 30%
@@ -151,108 +149,3 @@ class RiskAgent:
 # ============================================================
 # 仓位模型（第10/15课原文落地：Half-Kelly + Van Tharp + 贝叶斯 Kelly）
 # ============================================================
-
-def half_kelly(win_rate: float, reward_risk_ratio: float) -> float:
-    """Half-Kelly 进攻上限（第10课）：f = (p×(b+1)-1)/b/2"""
-    full = (win_rate * (reward_risk_ratio + 1) - 1) / reward_risk_ratio
-    return max(0.0, full / 2)
-
-
-def van_tharp_position_pct(equity: float, risk_pct: float, stop_loss_dist: float, price: float) -> float:
-    """Van Tharp R-Multiple 防守下限（第10课）：max_loss = equity×risk_pct；股数 = max_loss/止损距离"""
-    if stop_loss_dist <= 0 or price <= 0:
-        return 0.0
-    max_loss = equity * risk_pct
-    shares = max_loss / stop_loss_dist
-    return (shares * price) / equity
-
-
-def bayesian_kelly(wins: int, losses: int, avg_win: float, avg_loss: float,
-                   confidence: float = 0.9) -> dict:
-    """贝叶斯 Kelly（第15课原文完整实现）：Beta 后验 + 置信下限 + 再打五折"""
-    alpha, beta_ = wins + 1, losses + 1
-    p_mean = alpha / (alpha + beta_)
-    p_lower = stats.beta.ppf((1 - confidence) / 2, alpha, beta_)
-    p_upper = stats.beta.ppf((1 + confidence) / 2, alpha, beta_)
-    odds = avg_win / avg_loss if avg_loss > 0 else 0.0
-    kelly_mean = (p_mean * odds - (1 - p_mean)) / odds if odds > 0 else 0.0
-    kelly_lower = (p_lower * odds - (1 - p_lower)) / odds if odds > 0 else 0.0
-    kelly_conservative = max(0.0, kelly_lower)
-    return {
-        "p_estimate": p_mean,
-        "p_interval": (p_lower, p_upper),
-        "kelly_mean": max(0.0, kelly_mean),
-        "kelly_conservative": kelly_conservative,
-        "recommendation": kelly_conservative / 2,
-        "sample_size": wins + losses,
-    }
-
-
-def kelly_sample_discount(n_trades: int) -> float:
-    """Kelly 样本量折扣（第15课原文表格）：
-    <30 不建议 / 30-100×0.25 / 100-300×0.5 / 300-1000×0.7 / >1000×0.8"""
-    if n_trades < 30:
-        return 0.0          # 数据不足，不用 Kelly
-    if n_trades < 100:
-        return 0.25
-    if n_trades < 300:
-        return 0.50
-    if n_trades < 1000:
-        return 0.70
-    return 0.80
-
-
-def final_position_size(equity: float, win_rate: float, reward_risk: float,
-                        risk_pct: float, stop_dist: float, price: float,
-                        n_trades: int, hard_cap: float = 0.10) -> dict:
-    """最终仓位 = min(Half-Kelly×样本折扣, Van Tharp, 硬性单笔上限)（第10/15课）"""
-    hk = half_kelly(win_rate, reward_risk) * kelly_sample_discount(n_trades)
-    vt = van_tharp_position_pct(equity, risk_pct, stop_dist, price)
-    final = min(hk, vt, hard_cap)
-    return {"half_kelly": hk, "van_tharp": vt, "hard_cap": hard_cap,
-            "final_pct": final, "final_value": equity * final}
-
-
-# ============================================================
-# ATR 止损（第04/15课原文：止损价 = 入场价 - N×ATR）
-# ============================================================
-
-def atr_stop_price(entry_price: float, atr: float, n: float = 2.0) -> dict:
-    """ATR 倍数止损：止损价 = 入场价 - N×ATR（N 通常 1.5-3）"""
-    stop = entry_price - n * atr
-    return {"entry": entry_price, "atr": atr, "n": n,
-            "stop_price": stop, "stop_pct": (entry_price - stop) / entry_price}
-
-
-# ============================================================
-# 演示（对照第15课原文练习）
-# ============================================================
-if __name__ == "__main__":
-    print("=== RiskAgent 审核演示（第15课场景）===")
-    cfg = {"max_position_pct": 0.10, "max_symbol_exposure": 0.20,
-           "max_industry_pct": 0.30, "max_total_exposure": 0.80,
-           "drawdown_levels": {"warning": 0.05, "control": 0.10, "circuit_breaker": 0.15}}
-    ra = RiskAgent(cfg)
-    scenarios = [
-        ("正常买入10%", dict(symbol="AAPL", size=0.10, current_portfolio={}, current_drawdown=0.02)),
-        ("超限买入15%", dict(symbol="AAPL", size=0.15, current_portfolio={}, current_drawdown=0.02)),
-        ("集中度(已有AAPL15%再买10%)", dict(symbol="AAPL", size=0.10, current_portfolio={"AAPL": 0.15}, current_drawdown=0.02)),
-        ("回撤超控制线加仓", dict(symbol="MSFT", size=0.05, current_portfolio={}, current_drawdown=0.12)),
-        ("熔断状态任何买入", dict(symbol="MSFT", size=0.05, current_portfolio={}, current_drawdown=0.16)),
-    ]
-    for name, kw in scenarios:
-        r = ra.check_order(**kw)
-        print(f"{name:22s} → {r.decision.value:8s} | {r.reason}")
-
-    print("\n=== 贝叶斯 Kelly（第15课：60胜40负）===")
-    bk = bayesian_kelly(60, 40, 0.02, 0.015)
-    print(f"胜率 {bk['p_estimate']:.1%} (90%区间 {bk['p_interval'][0]:.1%}~{bk['p_interval'][1]:.1%}) "
-          f"→ 保守 {bk['kelly_conservative']:.1%} → 推荐 {bk['recommendation']:.1%}")
-
-    print("\n=== 最终仓位（第10课示例）===")
-    ps = final_position_size(100000, 0.55, 1.5, 0.01, 10, 200, n_trades=50)
-    print(f"Half-Kelly×折扣={ps['half_kelly']:.1%} VanTharp={ps['van_tharp']:.1%} "
-          f"硬上限={ps['hard_cap']:.0%} → 最终 {ps['final_pct']:.1%}")
-
-    print("\n=== ATR 止损（第15课示例：$100, ATR=$2, N=2）===")
-    print(atr_stop_price(100, 2, 2))
