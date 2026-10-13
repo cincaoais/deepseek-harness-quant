@@ -106,7 +106,7 @@ and timing scripts monthly or after changing factors.
 
 [US / Bursa Malaysia data, validation, cards, holdings and orders](docs/markets-data.md) ·
 [Windows checklist](docs/windows-setup.md) · [R&D notes](docs/RnD-US-Malaysia.md) ·
-[Update and release](docs/更新与发布.md) · [Changelog](CHANGELOG.md)
+[Changelog](CHANGELOG.md)
 
 ## License
 
