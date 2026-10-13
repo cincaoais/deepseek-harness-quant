@@ -1,28 +1,16 @@
-# DeepSeek HARNESS Quant · 依赖清单（v2.5）
+# DeepSeek HARNESS Quant · 依赖清单（US / Bursa Malaysia）
 # 安装：python -m pip install -r requirements.txt
-
-# ---- 数据源 ----
-baostock>=0.8.9            # 行情主源（稳）
-akshare>=1.15.0            # 覆盖源（业绩快报/机构调研等）
-tushare>=1.4.0             # 财报主源（ann_date → Point-in-Time，需 token）
-
-# ---- 回测与绩效 ----
-backtrader>=1.9.78         # 主回测引擎（实测通过）
-vectorbt>=1.0.0            # 参数扫描/Ablation 加速（实测通过，注意 freq='D' 与 1.1 API）
-quantstats>=0.0.81         # 绩效指标（实测通过）
 
 # ---- 数据处理 ----
 numpy>=1.26
 pandas>=2.2
-pyyaml>=6.0                # 读取 config/params.yaml
+pyyaml>=6.0                # 读取 config/*.yaml
 
-# ---- US / Bursa Malaysia（config/markets.yaml）----
-requests>=2.31             # SEC EDGAR / FRED / Nasdaq Trader / EODHD
+# ---- 数据源与交易（config/markets.yaml、config/broker.yaml）----
+requests>=2.31             # SEC EDGAR / FRED / Nasdaq Trader / EODHD / BNM / OpenDOSM / DeepSeek
 yfinance>=1.7              # Yahoo 日线（US + .KL）
 exchange_calendars>=4.5    # 交易日历 XNYS / XKLS
-moomoo-api>=10.11          # moomoo OpenD 下单（config/broker.yaml；预览模式不需要）
-scipy>=1.11                # risk/risk_agent.py（下单风控）；以前只经由 vectorbt/quantstats 间接装上
+moomoo-api>=10.11          # moomoo OpenD 下单（预览模式不需要）
 
-# ---- 可选 ----
-matplotlib>=3.8            # 图表
+# ---- 测试 ----
 pytest>=8                  # 单元测试（tests/）

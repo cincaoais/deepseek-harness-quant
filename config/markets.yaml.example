@@ -1,5 +1,5 @@
 # ============================================================
-# Market registry: US equities and Bursa Malaysia (A-share settings stay in params.yaml)
+# Market registry: US equities and Bursa Malaysia
 # Copy to markets.yaml to customise; without it the loader reads this template.
 # API keys never go here: set environment variables, or config/params.yaml → data.api_keys
 #   EODHD_API_KEY   needed only when a provider below is "eodhd"

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """DeepSeek API 一键接入向导：填写 Key → 写入配置 → 完成。
 
-双击「接入API.cmd」运行本脚本。
+双击「接入API.cmd」或 setup_api.cmd 运行本脚本；只替换 DEEPSEEK_API_KEY 一行，文件里其他 key 保留。
 """
 import shutil
 import sys
@@ -38,7 +38,7 @@ def main():
     # 3. 已有配置提示
     if CRED.exists():
         print()
-        print("[i] 已存在 .credentials.yaml，重新填写会覆盖旧 Key。")
+        print("[i] 已存在 .credentials.yaml，重新填写只替换 DEEPSEEK_API_KEY，其他 key 保留。")
 
     # 4. 输入 Key
     print()
@@ -50,7 +50,10 @@ def main():
         return
 
     # 5. 写入配置
-    CRED.write_text("DEEPSEEK_API_KEY: {}\n".format(key), encoding="utf-8")
+    # replace only the DEEPSEEK_API_KEY line; other keys in the file (SEC_USER_AGENT, ...) stay
+    lines = CRED.read_text(encoding="utf-8").splitlines() if CRED.exists() else []
+    lines = [ln for ln in lines if not ln.startswith("DEEPSEEK_API_KEY:")] + ["DEEPSEEK_API_KEY: " + key]
+    CRED.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print()
     print("[OK] 已写入 {}".format(CRED.name))
 

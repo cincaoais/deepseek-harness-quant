@@ -42,9 +42,9 @@ setx SEC_USER_AGENT "Your Name your@email.com"
 ## 4. Data, validation and cards (first time)
 
 ```bat
-python data\market_update.py --market US --symbols --universe all --stocks-only --shares --macro
+python data\market_update.py --market US --symbols --universe all --stocks-only --bars --shares --macro
 python data\market_update.py --market US --universe all --stocks-only --frames
-python data\market_update.py --market MY --symbols --universe all --shares --macro
+python data\market_update.py --market MY --symbols --universe all --bars --shares --macro
 python backtest\market_validation.py --market US
 python backtest\market_validation.py --market MY
 python backtest\market_timing.py --market US
@@ -53,7 +53,7 @@ python strategy\market_pitch.py --market US
 python strategy\market_pitch.py --market MY
 ```
 
-- [ ] Start the web app (`启动.cmd`). On `/pitch`, the "US / MY" tab should show cards for both markets, and `/data` should show coverage.
+- [ ] Start the web app (`启动.cmd`). `/pitch` should show cards for both markets, and `/data` should show coverage.
 
 ## 5. DeepSeek API key: personas and HARNESS chat
 
@@ -71,7 +71,7 @@ Built and dry-run tested without a key. The live test with your key happens here
   python strategy\market_personas.py --market US --consult
   ```
   Expect one reply per persona and "N calls recorded".
-- [ ] Persona test in the browser: `/pitch` → US / MY → **AI personas** → **Ask**, then **Consult all**. Each reply should:
+- [ ] Persona test in the browser: `/pitch` → **AI personas** → **Ask**, then **Consult all**. Each reply should:
   - end with a JSON block of decisions;
   - name only codes from the cards or holdings;
   - have no buys from the Risk Officer.
@@ -82,12 +82,12 @@ Built and dry-run tested without a key. The live test with your key happens here
   - **402**: no balance.
   - **400/404 mentioning the model**: model id.
   - **Timeout**: raise `llm.timeout_s`. Reasoning models can take a minute.
-- [ ] HARNESS chat: start the app (`启动.cmd`), open **控制** (control page), and send one message in the A-share chat and one in the 牛散 persona chat. Replies should stream in. These routes were broken in v1.0.9 and fixed on this branch.
+- [ ] HARNESS chat: start the app (`启动.cmd`), open **控制** (control page), and create a session in the full HARNESS GUI (`http://127.0.0.1:3080`), then send one message from the control page chat. The reply should appear within a minute.
 - [ ] Optional: OpenAI or z.ai GLM instead of DeepSeek. Change `llm.base_url`, `llm.model` and `llm.api_key_env` in `config\market_personas.yaml`, and put that key in the same credentials file.
 
 ## 6. moomoo orders (Phase 5)
 
-The order desk is on `/pitch` → US / MY → **Orders**. Drafts come only from approved cards (buys) and exit alerts on held positions (sells). Every order needs **Send** → quantity → confirm. Nothing trades on its own.
+The order desk is on `/pitch` → **Orders**. Drafts come only from approved cards (buys) and exit alerts on held positions (sells). Every order needs **Send** → quantity → confirm. Nothing trades on its own.
 
 `config\broker.yaml` sets the mode:
 

@@ -1,6 +1,6 @@
 # US and Bursa Malaysia: data, validation, decision cards, holdings and orders
 
-Phases 1–5 of [RnD-US-Malaysia.md](RnD-US-Malaysia.md). Fetches and stores US and Malaysian market data next to the A-share data, runs the project's nine-step factor validation with each market's own trading rules and costs, turns the surviving factors into decision cards on the `/pitch` page ("US / MY" tab), and routes approved cards and exit alerts to moomoo as orders you confirm one by one. The A-share system is not touched. Steps left for the Windows PC: [windows-setup.md](windows-setup.md).
+Phases 1–5 of [RnD-US-Malaysia.md](RnD-US-Malaysia.md). Fetches and stores US and Malaysian market data, runs the project's nine-step factor validation with each market's own trading rules and costs, turns the surviving factors into decision cards on the `/pitch` page, and routes approved cards and exit alerts to moomoo as orders you confirm one by one. Steps left for the Windows PC: [windows-setup.md](windows-setup.md).
 
 ## What it does
 
@@ -19,7 +19,7 @@ Phases 1–5 of [RnD-US-Malaysia.md](RnD-US-Malaysia.md). Fetches and stores US 
 | Macro series | US | FRED (keyless CSV) | no |
 | OPR, USD/MYR, CPI | MY | Bank Negara OpenAPI, OpenDOSM | no |
 
-Everything is configured in `config/markets.yaml` (copy from `config/markets.yaml.example`; the template is used when the copy is missing). Data goes to `<cache dir>/markets/us/` and `<cache dir>/markets/my/`; the cache dir is the same one the A-share data uses (`LWQUANT_CACHE_DIR`, else `data.cache_dir` in `config/params.yaml`, else `data/cache`).
+Everything is configured in `config/markets.yaml` (copy from `config/markets.yaml.example`; the template is used when the copy is missing). Data goes to `<cache dir>/markets/us/` and `<cache dir>/markets/my/`; the cache dir is `LWQUANT_CACHE_DIR`, else `data.cache_dir` in `config/params.yaml`, else `data/cache`.
 
 ## Setup (Windows)
 
@@ -143,7 +143,7 @@ python backtest\market_timing.py --market MY
 - **Calendar windows:** turn of month, pre-holiday, January, year end and named holidays (`calendar_windows.named_holidays`, approximate dates snapped to the exchange closure). Mean daily return inside vs outside, Welch t, share of years agreeing, holdout gap. Graded on the benchmark (no survivorship) and an equal-weight universe (capped at "watch").
 - Results: `output/market_validation/timing_<market>.json`, `/api/markets/timing`, shown under the validation table on the factors page.
 
-## Decision cards ("US / MY" tab on /pitch)
+## Decision cards (/pitch)
 
 ```bat
 python strategy\market_pitch.py --market US
@@ -152,8 +152,8 @@ python strategy\market_pitch.py --market MY
 
 - **Score:** each tradable stock (validation filters) gets its percentile rank on every factor in `config/markets.yaml` → `pitch.factors`; the weighted mean (0–100) ranks the cards. Factors graded "invalid" in the latest validation are dropped and shown as dropped.
 - **Card:** factor percentiles, last close, position = `capital / positions` rounded to board lots (US fractional) after costs, estimated cost, stop at `stop_loss_pct` below the close. Header: the market's L0 regime (`strategy/timing.py` on SPY / FBM KLCI) and data warnings.
-- **Decisions:** Buy / Drop / Undo on the tab call `POST /api/markets/decide`; only codes on the latest cards are accepted. The **buy list is the approved cards** (same rule as A-shares: no second recommendation path). A buy while L0 says "no new positions" asks for confirmation.
-- **Kept apart from A-shares:** US/MY decisions and tracking live in `output/market_desk/`, not in the A-share holdings (≤5 positions) or the A-share forward pools, which read A-share prices.
+- **Decisions:** Buy / Drop / Undo on the tab call `POST /api/markets/decide`; only codes on the latest cards are accepted. The **buy list is the approved cards** (no second recommendation path). A buy while L0 says "no new positions" asks for confirmation.
+- **Storage:** decisions and tracking live in `output/market_desk/`.
 - **Forward tracking:** every card enters `auto_pitch`; approved buys move to `human_select`. Each run fills T+1/5/20/60 returns measured from the open after the signal.
 - **There is no order routing yet**: place approved orders yourself at the next session open (moomoo), then press **Record fill** on the buy list. Broker automation is Phase 5.
 
@@ -165,7 +165,7 @@ APIs: `/api/markets/desk?market=US` (cards, decisions, buy list, tracking), `POS
 python strategy\market_positions.py --market US     :: holdings, P&L and exit alerts (also run by market_daily.cmd)
 ```
 
-- **Ledger:** `output/market_desk/<market>_positions.json`, separate from the A-share portfolio. Record a fill from the buy list ("Record fill") or on the holdings page (code, shares, price, optional date and fees). Fees default to the broker/exchange schedule without the backtest's slippage. Close a position with its sell price; Delete only fixes a mistaken entry.
+- **Ledger:** `output/market_desk/<market>_positions.json`. Record a fill from the buy list ("Record fill") or on the holdings page (code, shares, price, optional date and fees). Fees default to the broker/exchange schedule without the backtest's slippage. Close a position with its sell price; Delete only fixes a mistaken entry.
 - **Marks:** latest unadjusted close. A split after entry restates entry price and shares on today's basis, so P&L stays right. Dividends are not booked yet.
 - **Exit alerts** (alerts only, you decide): `risk/stop_rules.py` with `positions.stop_rules` from config: hard stop (`stop_loss_pct`, also the stop shown on cards), drawdown from the peak close, take-profit levels; plus the **rebalance exit** the validation tested: after `rebalance_days` sessions a stock that is no longer on the cards should be sold.
 
@@ -192,12 +192,12 @@ python strategy\market_orders.py --market US --sync   :: order states, fills, ac
 
 ## Pages
 
-| Page | US / MY section |
+| Page | Shows |
 |---|---|
-| `/` portal, `/report` | one row per market: data date, L0 regime, cards, buy list, holdings value and P&L, exit alerts, validation grades |
-| `/pitch` | "US / MY" tab: cards, buy / drop / undo, buy list with Record fill, orders (drafts, risk checks, send, sync, reconcile, kill switch), factor evidence, forward tracking |
+| `/` portal | one row per market: data date, L0 regime, cards, buy list, holdings value and P&L, exit alerts, validation grades |
+| `/pitch` | cards, buy / drop / undo, buy list with Record fill, orders (drafts, risk checks, send, sync, reconcile, kill switch), factor evidence, forward tracking |
 | `/holdings` | market switch: open positions with P&L and exit alerts (moomoo paper fills marked *paper*), record / close / delete, closed positions |
-| `/factors` | "US / MY" tab: validation table (grade, return, Sharpe, drawdown, excess, IC, holdout, capacity) and excess return by year |
+| `/factors` | validation table (grade, return, Sharpe, drawdown, excess, IC, holdout, capacity) and excess return by year |
 | `/backtest` | equity curves of the validated factor portfolios vs SPY / KLCI (log scale, after costs) |
 | `/data` | coverage per market: bars, symbol master, share counts, turnover, SEC facts, macro, bars source |
 
@@ -214,10 +214,10 @@ python strategy\market_personas.py --market MY --consult --persona risk_officer
 - **LLM:** the Python server calls an OpenAI-compatible `/chat/completions` endpoint directly (`llm` block: DeepSeek by default; OpenAI or z.ai GLM by changing `base_url` and `model`). The key is read from the environment, `config/params.yaml → data.api_keys` or `harness/home/.credentials.yaml` (where `接入API.cmd` writes it). Without a key the consult is skipped and nothing else is affected.
 - **What a persona sees:** its system prompt (style, rules, the exact JSON format) plus a fresh snapshot: L0 regime and its tested verdict, data caveats, validated calendar effects, each card's factor percentiles (100 = best in the tested direction) with the other validated factors as unscored context, traded value, holdings with exit alerts, and the factor evidence. About 1,100 tokens per consult.
 - **Decisions:** the last JSON object in the reply is parsed (code fences and bare tickers are accepted); only codes on the cards or in holdings are kept, and buys from personas that cannot buy are rejected. Buy calls enter the forward pool as `persona_select`, per persona, so each style builds a track record. They never become orders.
-- **On the "US / MY" tab of /pitch:** today's calls per persona, the last reply, the track record, **Ask** (a follow-up keeps the last six turns) and **Consult all**.
+- **On /pitch:** today's calls per persona, the last reply, the track record, **Ask** (a follow-up keeps the last six turns) and **Consult all**.
 - APIs: `GET /api/markets/personas?market=US`, `POST /api/markets/persona_chat {market, persona, text}` (empty text = daily review), `POST /api/markets/persona_record {market, persona, text}` (record a reply produced elsewhere).
 
-Why not through HARNESS: personas need no tools or agent loops (the HARNESS bridge already disables tools for them), so one direct request is simpler and testable without Node.js. HARNESS stays for agentic work. The A-share control chat and 牛散 persona chat (control page) do go through HARNESS. In v1.0.9 they could not work: the page called `/quantapi/*` and `/niuapi/*`, which the mounted plugin (`harness/home/profiles/web/plugins/dsq-quant-bridge.js`) did not serve. The plugin now answers both its own `/quant/*` paths and the page's paths, and adds the page's delete / clear / restore / unlock actions, which only hide sessions in the control panel (`harness/home/quantapi_archived.json`) and never delete HARNESS sessions. Verified keyless: HARNESS pointed at a local streaming stand-in (`DEEPSEEK_BASE_URL`, placeholder key), driven through the real HARNESS app and control page.
+Why not through HARNESS: personas need no tools or agent loops (the HARNESS bridge already disables tools for them), so one direct request is simpler and testable without Node.js. HARNESS stays for agentic work: the general chat on the control page goes through the mounted plugin (`harness/home/profiles/web/plugins/dsq-quant-bridge.js`, `/quantapi/*` routes). Its delete / clear / restore / unlock actions only hide sessions in the control panel (`harness/home/quantapi_archived.json`) and never delete HARNESS sessions.
 
 ## Tests
 
