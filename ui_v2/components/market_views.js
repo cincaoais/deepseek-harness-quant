@@ -87,7 +87,7 @@
           '</td><td>' + (b.alerts ? '<b style="color:#f59e0b">' + b.alerts + '</b>' : '0') + '</td><td class="mini">' +
           Object.keys(grades).map(function (g) { return grades[g] + ' ' + g; }).join(' · ') + '</td></tr>';
       });
-      box.innerHTML = card('US / Malaysia', '<a href="/pitch" style="color:inherit">cards on /pitch → US / MY</a>',
+      box.innerHTML = card('US / Malaysia', '<a href="/pitch" style="color:inherit">cards on /pitch</a>',
         table(['Market', 'Data', 'L0 regime', 'Cards', 'Buy list', 'Holdings', 'Unrealized', 'Exit alerts', 'Validation'], rows));
     }).catch(function (e) { box.innerHTML = '<div class="mini">' + fmt.esc(e) + '</div>'; });
   }
