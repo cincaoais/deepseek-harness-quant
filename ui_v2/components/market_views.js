@@ -28,7 +28,20 @@
       return (v < 0 ? '−' : '') + (SYMBOL[currency] || currency + ' ') + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 0 });
     },
     pnl: function (v, currency) { return '<span style="color:' + fmt.color(v) + '">' + (v > 0 ? '+' : '') + fmt.money(v, currency) + '</span>'; },
-    toast: function (msg) { if (LW.decide && LW.decide.toast) LW.decide.toast(msg); else window.alert(msg); }
+    toast: function (msg) {
+      var t = document.getElementById('lw-toast');
+      if (!t) {
+        t = document.createElement('div');
+        t.id = 'lw-toast';
+        t.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#111114;color:#fff;padding:10px 22px;' +
+          'border-radius:8px;font-size:13px;z-index:999;box-shadow:0 6px 20px rgba(0,0,0,.35);font-family:inherit';
+        document.body.appendChild(t);
+      }
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(t._tm);
+      t._tm = setTimeout(function () { t.style.display = 'none'; }, 2500);
+    }
   };
 
   function card(title, tag, body) {

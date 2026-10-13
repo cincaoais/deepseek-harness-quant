@@ -1,22 +1,16 @@
-/* ★2026-08-13 #289 深色侧边栏 → ★2026-08-15 StyleKit Linear Style
+/* 深色侧边栏（StyleKit Linear Style）
    Sidebar: 256px, bg #111114, nav labels #a1a1aa,
    active item: #5e6ad2 left border + rgba(94,106,210,.2)→#1c1c22 bg.
-   底部：数据日 + 择时（读 portal_dash，LW.api 冗余兜底） */
+   底部：各市场数据日（/api/markets/overview） */
 (function () {
   var ITEMS = [
     { id: 'portal',   label: '门户',   ic: 'home',     url: '/' },
-    { id: 'control',  label: '控制',   ic: 'cpu',      url: '/control' },
     { id: 'pitch',    label: '决策',   ic: 'target',   url: '/pitch' },
     { id: 'holdings', label: '持仓',   ic: 'bar',      url: '/holdings' },
     { id: 'factors',  label: '因子',   ic: 'molecule', url: '/factors' },
     { id: 'backtest', label: '回测',   ic: 'chart',    url: '/backtest' },
-    { id: 'pitchtrack', label: '远期', ic: 'funnel', url: '/pitchtrack' }
-  ];
-  // ★P2 菜单收敛（2026-08-15）：主菜单 6 项（门户/控制/决策/持仓/因子/回测）+「更多」分组（日报/数据/说明）
-  var MORE = [
-    { id: 'report',  label: '日报', ic: 'doc',  url: '/report' },
-    { id: 'data',    label: '数据', ic: 'db',   url: '/data' },
-    { id: 'help',    label: '说明', ic: 'help', url: '/help' }
+    { id: 'data',     label: '数据',   ic: 'db',       url: '/data' },
+    { id: 'control',  label: '控制',   ic: 'cpu',      url: '/control' }
   ];
 
   window.LW = window.LW || {};
@@ -36,52 +30,10 @@
               var cls = it.id === active ? 'sb-item active' : 'sb-item';
               return '<a class="' + cls + '" href="' + it.url + '">' + (IC[it.ic] || '') + it.label + '</a>';
             }).join('') +
-            /* ★2026-08-16 「更多」默认折叠：点击标签展开（grid-rows 动画），箭头旋转指示 */
-            '<div class="sb-sub-label sb-more-toggle" id="' + elId + '-more-toggle" title="展开/收起更多">' +
-              '<span>更多</span><span class="sb-more-chev">▸</span></div>' +
-            '<div class="sb-more-body" id="' + elId + '-more-body" style="display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s var(--ease-hover)">' +
-              '<div style="overflow:hidden">' +
-                MORE.map(function (it) {
-                  var cls = it.id === active ? 'sb-item active sb-sub-item' : 'sb-item sb-sub-item';
-                  return '<a class="' + cls + '" href="' + it.url + '">' + (IC[it.ic] || '') + it.label + '</a>';
-                }).join('') +
-              '</div>' +
-            '</div>' +
           '</nav>' +
-          '<div class="sb-search" id="' + elId + '-srch"></div>' +
-          '<div class="sb-foot" id="' + elId + '-foot">' +
-            '<span class="sb-mini">数据日 …</span>' +
-            '<span class="sb-mini">择时 …</span>' +
-          '</div>' +
+          '<div class="sb-foot" id="' + elId + '-foot"><span class="sb-mini">数据日 …</span></div>' +
         '</div>';
       el.innerHTML = html;
-      // ★2026-08-16 「更多」默认折叠：点击标签展开/收起（箭头旋转指示，动画流畅）
-      var moreToggle = document.getElementById(elId + '-more-toggle');
-      if (moreToggle) {
-        moreToggle.addEventListener('click', function () {
-          var body = document.getElementById(elId + '-more-body');
-          var chev = moreToggle.querySelector('.sb-more-chev');
-          var open = moreToggle.classList.toggle('open');
-          if (body) body.style.gridTemplateRows = open ? '1fr' : '0fr';
-          if (chev) chev.style.transform = open ? 'rotate(90deg)' : '';
-        });
-      }
-      // 单股搜索（#311：全站可搜——依赖 search.js，未加载则跳过）
-      try { if (LW.search) LW.search.render(elId + '-srch', '搜索股票代码/名称'); } catch (e) {}
-      // ★#312 顶部滚动信息栏（#166 动态 ticker 恢复——彭博式黑底滚动）
-      // ★2026-08-16 只保留黑色行情滚动条（lt-bar）；轮播提示条（lt-rotator）已删除——用户要求
-      try {
-        var wrap = document.querySelector('.v2-wrap');
-        if (wrap && !document.getElementById('lt-inject')) {
-          var holder = document.createElement('div');
-          holder.id = 'lt-inject';
-          holder.innerHTML = '<div class="lt-bar" style="margin-bottom:6px"></div>';
-          wrap.insertBefore(holder, wrap.firstChild);
-          var s = document.createElement('script');
-          s.src = '/live_ticker.js';
-          document.head.appendChild(s);
-        }
-      } catch (e) {}
       // ★2026-08-16 构建模式徽章：/api/build_mode 返回 dev 时显示「DEV 开发版」（release/失败隐藏）
       LW.api.get('/api/build_mode').then(function (bm) {
         var badge = document.getElementById(elId + '-devbadge');
@@ -91,16 +43,13 @@
           badge.title = bm.hint || '内部测试构建，非公测发布版';
         }
       }).catch(function () {});
-      LW.api.get('/api/live/portal_dash').then(function (d) {
-        var tm = (d.timing && d.timing.timing) || {};
-        var dd = d.data_date || (d.brief && d.brief.date) || tm.date || '';
+      LW.api.get('/api/markets/overview').then(function (d) {
         var f = document.getElementById(elId + '-foot');
         if (!f) return;
-        var sc = tm.score != null ? tm.score : '…';
-        var lv = tm.level || '';
-        f.innerHTML =
-          '<span class="sb-mini">数据日 ' + dd + '</span>' +
-          '<span class="sb-mini">择时 ' + sc + (lv ? ' · ' + lv : '') + '</span>';
+        f.innerHTML = ((d && d.results) || []).map(function (m) {
+          return '<span class="sb-mini">' + m.id + ' ' + (m.data.last_date || '—') +
+            (m.data.is_current ? '' : ' <span style="color:#f59e0b">stale</span>') + '</span>';
+        }).join('');
       }).catch(function () {});
     }
   };
