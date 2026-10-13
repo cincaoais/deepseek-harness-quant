@@ -3098,6 +3098,16 @@ def live_data_assets() -> dict:
 _rt_cache = {"ts": 0.0, "data": None, "err": None}
 
 
+def _a_share_realtime_enabled() -> bool:
+    """config/params.yaml data.a_share_realtime（缺省 true）；只做美股/马股时设 false，不再拉新浪 A 股快照"""
+    try:
+        import yaml
+        cfg = yaml.safe_load((BASE / "config" / "params.yaml").read_text(encoding="utf-8")) or {}
+        return (cfg.get("data") or {}).get("a_share_realtime", True) is not False
+    except Exception:
+        return True
+
+
 def live_realtime() -> dict:
     """盘中实时行情快照：涨跌家数/涨停数/成交额/涨跌幅分布/领涨领跌。
     数据源：新浪实时快照（akshare stock_zh_a_spot，60s 缓存）。
@@ -3105,6 +3115,10 @@ def live_realtime() -> dict:
     global _rt_cache
     import time as _t
     now = _t.time()
+    if not _a_share_realtime_enabled():
+        return {"ok": False, "disabled": True, "market_open": False,
+                "ts": datetime.now().strftime("%H:%M:%S"),
+                "error": "已关闭（params.yaml data.a_share_realtime: false）"}
     # 60s 缓存命中
     if _rt_cache["data"] is not None and now - _rt_cache["ts"] < 60:
         return _rt_cache["data"]

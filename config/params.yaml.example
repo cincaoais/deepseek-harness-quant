@@ -31,6 +31,7 @@ data:
   api_keys:                          # US / Bursa Malaysia providers (config/markets.yaml); same-named env vars override
     SEC_USER_AGENT: "<your-config>"  # "Your Name your@email.com"; SEC rejects requests without it
     EODHD_API_KEY: "<your-config>"   # only needed when a market uses provider eodhd
+  a_share_realtime: true             # 新浪 A 股盘中快照（门户/持仓页）；只用美股/马股时设 false，免去每分钟全市场拉取
 
 # ---------- CANSLIM 主引擎（修正版）----------
 factors:

@@ -1,5 +1,5 @@
 @echo off
-REM DSHQuant launcher: bundled Python first, else system Python
+REM DSHQuant launcher: bundled Python first, then the repo .venv, else system Python
 cd /d "%~dp0"
 if exist "runtime\python\python.exe" (
   "runtime\python\python.exe" launcher.py
@@ -7,6 +7,10 @@ if exist "runtime\python\python.exe" (
 )
 if exist "portable-py\Scripts\python.exe" (
   "portable-py\Scripts\python.exe" launcher.py
+  goto :end
+)
+if exist ".venv\Scripts\python.exe" (
+  ".venv\Scripts\python.exe" launcher.py
   goto :end
 )
 python launcher.py

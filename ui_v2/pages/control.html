@@ -241,7 +241,7 @@
   /* ★2026-08-16 健壮连接：超时 + 自动重试 + 连接状态徽章
      走 8787 同源代理 /api/proxy/* → :3080（零跨源、零 CORS，绝对可靠） */
   var HZ = '';
-  var connState = 'ok';          // ok | retry | down
+  var connState = 'init';        // init | ok | retry | down（init：首次成功才切到「已连接」）
   var retryDelay = 1000;         // 重连退避基数
   var lastConnFail = 0;
 
@@ -332,7 +332,11 @@
   }
   function loadRecent() {
     var q = targetQuery();
-    if (!q) return Promise.resolve();
+    if (!q) {
+      document.getElementById('hz-msgs').innerHTML =
+        '<div class="hz-msg sys">已连接 HARNESS，但还没有会话：在<a href="http://127.0.0.1:3080" target="_blank" style="color:var(--navy2)">完整 GUI ↗</a>新建一个会话后刷新本页，或在左侧选一位牛散开聊。</div>';
+      return Promise.resolve();
+    }
     return hzGet(q, curTarget && curTarget.kind === 'niu' ? 30000 : 8000).then(function (d) {
       lastCount = (d.messages || []).length;
       renderMsgs(d.messages || [], d.busy);

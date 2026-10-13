@@ -2,7 +2,7 @@
 """QuantDeck 启动器：一键启动 量化 Deck（:8787）+ DeepSeek HARNESS（:3080）。
 
 行为：
-  - 数据目录：环境变量 LWQUANT_CACHE_DIR > EXE/仓库 同级 data/
+  - 数据目录：环境变量 LWQUANT_CACHE_DIR > EXE 同级 data/（源码运行：params.yaml data.cache_dir > data/cache）
   - HARNESS：若存在 harness/ 运行时且系统有 Node.js → 自动启动（DSH_HOME=harness/home）
     · 首次使用：把 harness/home/.credentials.yaml.example 复制为 .credentials.yaml
       并填入 DeepSeek API Key（先接 AI 的 API，AI 会协助你接入其余数据源 API）
@@ -82,7 +82,9 @@ def _open_browsers():
 def main():
     base = base_dir()
     if not os.environ.get("LWQUANT_CACHE_DIR"):
-        os.environ["LWQUANT_CACHE_DIR"] = str(base / "data")
+        # EXE 包：同级 data/；源码运行：与 data/cache.py 同口径（params.yaml data.cache_dir > data/cache）
+        from data.cache import CACHE_DIR
+        os.environ["LWQUANT_CACHE_DIR"] = str(base / "data" if getattr(sys, "frozen", False) else CACHE_DIR)
     data_dir = os.environ["LWQUANT_CACHE_DIR"]
     print(f"[QuantDeck] 数据目录: {data_dir}")
     if not (Path(data_dir) / "bars.db").exists():

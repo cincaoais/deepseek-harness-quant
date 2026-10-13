@@ -278,7 +278,8 @@ class Handler(BaseHTTPRequestHandler):
                 _hs = BASE / "output" / "harness_state.json"
                 if _hs.exists():
                     return self._send_json(json.loads(_hs.read_text(encoding="utf-8")))
-                return self._send_json({"harness": {"online": False}, "error": "harness_state.json 未生成"}, 404)
+                # 未生成是正常状态（由 HARNESS agent 写入）：200 + error，页面显示「快照未就绪」而非读取失败
+                return self._send_json({"harness": {"online": False}, "error": "harness_state.json 未生成"})
             except Exception as e:
                 return self._send_json({"error": str(e)}, 500)
         if path == "/api/markets/desk":   # US / MY decision desk: cards, decisions, buy list, tracking
