@@ -1,27 +1,26 @@
 # Windows checklist: US / Bursa Malaysia, AI personas and moomoo orders
 
-Everything on the branch `feature/us-malaysia-markets` was built and tested on a Mac **without** a DeepSeek key or a moomoo account: tests use a fake moomoo connection, and the personas and HARNESS chat were dry-run against local stand-ins. These steps are what's left for you on the Windows PC, in order. Details per feature: [markets-data.md](markets-data.md). Background: [RnD-US-Malaysia.md](RnD-US-Malaysia.md).
+Setting up on a Windows PC, in order. Tests use a fake moomoo connection, so they need no DeepSeek key or moomoo account. Details per feature: [markets-data.md](markets-data.md). Background: [RnD-US-Malaysia.md](RnD-US-Malaysia.md).
 
 ## 1. Get the repo onto the PC
 
-- [ ] Unzip `deepseek-harness-quant.zip`. It holds the repo with its git history, on branch `feature/us-malaysia-markets`, with Phase 5 still uncommitted.
-- [ ] Unzip `deepseek-harness-quant-data.zip` **into the repo folder** (the one containing `AGENTS.md`). It adds `data\cache\markets\`, the US and MY stores (about 7 GB unpacked). Without it, download the data again (step 4).
-- [ ] Commit Phase 5, and optionally rewrite the earlier commits to your git identity: follow [commit-log.md](commit-log.md).
-- [ ] Left out of the zip because they hold Mac-only binaries: `.venv` (step 2 reinstalls the packages) and `harness\node_modules`. For the latter, install Node.js 18+ and run `harness\install.cmd` before starting HARNESS.
+- [ ] Clone the repo. Market data is not in it (it may not be redistributed): step 4 downloads it into `data\cache\markets\` (about 7 GB for both markets).
+- [ ] For the HARNESS chat on the 控制 page, install Node.js 18+ and run `harness\install.cmd`.
 
 ## 2. Python, packages and tests
 
-- [ ] Install Python 3.12, 64-bit, from python.org. Tick "Add python.exe to PATH".
-- [ ] Install packages, from the repo folder:
+- [ ] Install Python 3.12 or later, 64-bit, from python.org. Tick "Add python.exe to PATH".
+- [ ] Create a virtual environment and install packages, from the repo folder:
   ```bat
-  python -m pip install -r requirements.txt
+  python -m venv .venv
+  .venv\Scripts\python -m pip install -r requirements.txt
   ```
-  This includes `moomoo-api` for orders. `scipy`, which the risk check needs, comes in through `quantstats`/`vectorbt`.
-- [ ] Run the tests. Expect **91 passed**, with no network or accounts needed:
+  This includes `moomoo-api` for orders.
+- [ ] Run the tests. Expect **93 passed**, with no network or accounts needed:
   ```bat
-  python -m pytest tests
+  .venv\Scripts\python -m pytest tests
   ```
-- [ ] `scripts\market_daily.cmd` calls plain `python`. If you use a virtual environment instead of the global Python, the scheduled task must activate it first (see step 7).
+- [ ] `启动.cmd` and `scripts\market_daily.cmd` use `.venv\Scripts\python.exe` when it exists. The commands below say `python`: run `.venv\Scripts\activate` first, or write `.venv\Scripts\python` instead.
 
 ## 3. Local config files
 
@@ -167,7 +166,6 @@ schtasks /Create /TN "DSHQuant-MY-Daily" /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST 1
   /TR "C:\path\to\repo\scripts\market_daily.cmd MY"
 ```
 
-- [ ] With a virtual environment, use `/TR "cmd /c C:\path\to\repo\.venv\Scripts\activate.bat && C:\path\to\repo\scripts\market_daily.cmd US"`.
 - [ ] Re-run the validation and timing scripts monthly, or after changing factors.
 
 ## What was verified on the Mac

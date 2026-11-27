@@ -57,7 +57,7 @@ def start_harness(base: Path):
     cred = harness_root / "home" / ".credentials.yaml"
     if not cred.exists():
         print("[QuantDeck] HARNESS 未配置 API Key：把 harness/home/.credentials.yaml.example "
-              "复制为 .credentials.yaml 并填入 DeepSeek API Key（见 docs/HARNESS接入.md）")
+              "复制为 .credentials.yaml 并填入 DeepSeek API Key（见 docs/windows-setup.md 第 5 步）")
     env = dict(os.environ)
     env["DSH_HOME"] = str(harness_root / "home")
     print(f"[QuantDeck] 启动 DeepSeek HARNESS（DSH_HOME={env['DSH_HOME']}）...")

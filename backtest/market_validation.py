@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Nine-step factor validation for US / Bursa Malaysia, same chain as the A-share factor pool:
+"""Nine-step factor validation for US / Bursa Malaysia:
 
 scope → generate → IC screen → duplicate gate → portfolio (T+1 open) → by year / holdout
 → orthogonality → capacity → archive
 
-Grades follow harness/home/skills/backtest-acceptance (valid / watch / invalid). Data without
+Grades: resolve_grade below (valid / watch / invalid). Data without
 delisted stocks, a failed holdout or a duplicate cap a factor at "watch".
 
 Usage:

@@ -218,17 +218,23 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/v2" or path == "/v2/":   # ★#366 旧骨架页 → 301 门户（index.html 是"V2 建设中"历史残留，主入口已切 /）
             return self._redirect("/")
         if path.startswith("/v2/"):   # ★2026-08-13 UI v2 静态路由（ui_v2/ 目录——API 驱动静态页，无生成器机制）
-            _rel = path[len("/v2/"):].replace("..", "")
-            f = BASE / "ui_v2" / _rel
-            if f.is_file():
-                _ct = "text/css; charset=utf-8" if _rel.endswith(".css") else (
-                    "application/javascript; charset=utf-8" if _rel.endswith(".js") else "text/html; charset=utf-8")
+            _root = (BASE / "ui_v2").resolve()
+            f = (_root / path[len("/v2/"):]).resolve()
+            if f.is_relative_to(_root) and f.is_file():   # "..", "/x" or "C:/x" must not leave ui_v2
+                _ct = "text/css; charset=utf-8" if f.suffix == ".css" else (
+                    "application/javascript; charset=utf-8" if f.suffix == ".js" else "text/html; charset=utf-8")
                 return self._send(200, f.read_bytes(), _ct)
             return self._send(404, b"ui_v2 404", "text/plain; charset=utf-8")
         return self._send_json({"error": f"未知路由 {path}"}, 404)
 
     def do_POST(self):
         path = self.path.split("?")[0]
+        # CSRF: another site can only POST forms / text/plain without a CORS preflight (never answered here),
+        # and a DNS-rebound page sends its own Origin. Scripts send no Origin and pass.
+        port = self.server.server_address[1]
+        if (self.headers.get_content_type() != "application/json"
+                or self.headers.get("Origin") not in (None, f"http://127.0.0.1:{port}", f"http://localhost:{port}")):
+            return self._send_json({"ok": False, "error": "Forbidden", "message": "JSON POSTs from this app only"}, 403)
         if path.startswith("/api/proxy/"):   # ★2026-08-16 反向代理 POST → :3080（删除/批量/清空/发送全走这里）
             import urllib.request as _ur
             import urllib.error as _ue
@@ -339,7 +345,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json({"ok": False, "error": type(e).__name__, "message": str(e)}, 400)
             except Exception as e:
                 return self._send_json({"ok": False, "error": type(e).__name__, "message": str(e)}, 500)
-        if path == "/api/markets/decide":   # US / MY card approval (strategy/market_track.py, not the A-share holdings)
+        if path == "/api/markets/decide":   # US / MY card approval (strategy/market_track.py)
             try:
                 rec = self._read_json()
                 if str(BASE) not in sys.path:

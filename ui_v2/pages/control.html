@@ -294,7 +294,6 @@
   function relatedRoots() {
     return rootsCache.filter(function (s) {
       if (KEEP_EXCLUDE_TITLES.indexOf(s.title) >= 0) return false;
-      if (!s.preview && !s.role) return false;
       if (sessKw) {
         var hay = ((s.title || '') + ' ' + (s.preview || '')).toLowerCase();
         if (hay.indexOf(sessKw.toLowerCase()) < 0) return false;
@@ -528,6 +527,9 @@
     LW.api.get('/api/harness', { bypass: true }).then(function (d) {
       if (d.error) {
         document.getElementById('hz-conn').innerHTML = '<span style="color:var(--red)">快照未就绪：' + f(d.error) + '</span>';
+        ['hz-goal', 'hz-rounds', 'hz-docs'].forEach(function (id) {
+          document.getElementById(id).innerHTML = '<div class="mini" style="opacity:.6">无（快照未生成）</div>';
+        });
         return;
       }
       var h = d.harness || {};

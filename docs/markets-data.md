@@ -36,7 +36,7 @@ Instead of `setx`, keys can go in `config/params.yaml` under `data.api_keys` (se
 
 ```bat
 python data\market_update.py --market US                        :: seed list (config) + benchmark, bars only
-python data\market_update.py --market US --fundamentals --macro :: + SEC facts + FRED series
+python data\market_update.py --market US --fundamentals --macro :: SEC facts + FRED series, no bars (add --bars)
 python data\market_update.py --market MY                        :: Bursa seed list + FBM KLCI
 python data\market_update.py --market US --symbols              :: refresh the US symbol master
 python data\market_update.py --market US --universe all --limit 500
@@ -96,7 +96,7 @@ The adapter converts EODHD's raw prices to the same split-adjusted basis Yahoo u
 
 - **Yahoo has no delisted tickers** (survivorship bias). Fine for exploring, not for final backtests; that is what EODHD is for.
 - **FRED keyless CSV is the latest vintage.** `CPIAUCSL` and `UNRATE` get revised, so their history has look-ahead; market series (yields, VIX, spreads) do not.
-- **Malaysia has no fundamentals or macro source yet**; Bank Negara and OpenDOSM adapters are planned.
+- **Malaysia has no fundamentals source yet.** Its macro series come from Bank Negara (OPR, USD/MYR) and OpenDOSM (CPI).
 - SEC company facts cover US filers only; ETFs and most foreign ADRs return no facts.
 
 ## Factor validation (nine-step chain)
@@ -118,7 +118,7 @@ python backtest\market_validation.py --market MY --factors turn_20 lowvol_60
 | 8 Capacity | capital at which each position stays within `participation` of the 10th-percentile traded value of the picks |
 | 9 Archive | `output/market_validation/<market>_<time>.json` and `latest_<market>.json`; served at `/api/markets/validation` |
 
-Grades follow `harness/home/skills/backtest-acceptance`:
+Grades (`resolve_grade` in `backtest/market_validation.py`):
 
 | Grade | Rule |
 |---|---|
@@ -152,10 +152,10 @@ python strategy\market_pitch.py --market MY
 
 - **Score:** each tradable stock (validation filters) gets its percentile rank on every factor in `config/markets.yaml` → `pitch.factors`; the weighted mean (0–100) ranks the cards. Factors graded "invalid" in the latest validation are dropped and shown as dropped.
 - **Card:** factor percentiles, last close, position = `capital / positions` rounded to board lots (US fractional) after costs, estimated cost, stop at `stop_loss_pct` below the close. Header: the market's L0 regime (`strategy/timing.py` on SPY / FBM KLCI) and data warnings.
-- **Decisions:** Buy / Drop / Undo on the tab call `POST /api/markets/decide`; only codes on the latest cards are accepted. The **buy list is the approved cards** (no second recommendation path). A buy while L0 says "no new positions" asks for confirmation.
+- **Decisions:** Buy / Drop / Undo on `/pitch` call `POST /api/markets/decide`; only codes on the latest cards are accepted. The **buy list is the approved cards** (no second recommendation path). A buy while L0 says "no new positions" asks for confirmation.
 - **Storage:** decisions and tracking live in `output/market_desk/`.
 - **Forward tracking:** every card enters `auto_pitch`; approved buys move to `human_select`. Each run fills T+1/5/20/60 returns measured from the open after the signal.
-- **There is no order routing yet**: place approved orders yourself at the next session open (moomoo), then press **Record fill** on the buy list. Broker automation is Phase 5.
+- **Orders:** approved cards become drafts in the order desk on `/pitch` ([Orders through moomoo](#orders-through-moomoo-phase-5)); each one needs **Send**. In preview mode nothing is sent: place the order in moomoo yourself, then press **Record fill** on the buy list.
 
 APIs: `/api/markets/desk?market=US` (cards, decisions, buy list, tracking), `POST /api/markets/decide` `{market, code, action: buy|drop|undo}`.
 

@@ -13,11 +13,14 @@ module.exports = {
     const sessionPersistence = ctx.get('sessionPersistence')
     if (webServer === undefined) return
 
-    function cors(res) {
-      res.setHeader('Access-Control-Allow-Origin', '*')
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
-      res.setHeader('Access-Control-Max-Age', '600')
+    // same-origin only (no CORS headers; the control page goes through the :8787 proxy). POSTs must be JSON:
+    // another site cannot send that type without a preflight, so its forms / no-cors fetches never reach the agent
+    function guard(req, res) {
+      if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return false }
+      if (req.method === 'POST' && !/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) {
+        json(res, 415, { ok: false, error: 'Content-Type must be application/json' }); return false
+      }
+      return true
     }
     function json(res, code, obj) {
       res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' })
@@ -212,8 +215,7 @@ module.exports = {
     }
     function panelPost(path, apply) {
       route([path], async (req, res) => {
-        cors(res)
-        if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return }
+        if (!guard(req, res)) return
         try { json(res, 200, Object.assign({ ok: true }, await apply(JSON.parse((await readBody(req)) || '{}')))) }
         catch (e) { json(res, 500, { ok: false, error: String((e && e.message) || e).slice(0, 200) }) }
       })
@@ -246,16 +248,14 @@ module.exports = {
     })
 
     route(['/quant/sessions', '/quantapi/sessions'], async (req, res) => {
-        cors(res)
-        if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return }
+        if (!guard(req, res)) return
         try {
           json(res, 200, { ok: true, sessions: await listPanelSessions() })
         } catch (e) { json(res, 500, { ok: false, error: String((e && e.message) || e).slice(0, 200) }) }
       })
 
     route(['/quant/chat2', '/quantapi/chat2'], async (req, res) => {
-        cors(res)
-        if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return }
+        if (!guard(req, res)) return
         let text = '', sessionId = null
         try {
           const payload = JSON.parse((await readBody(req)) || '{}')
@@ -275,8 +275,7 @@ module.exports = {
       })
 
     route(['/quant/recent', '/quantapi/recent'], async (req, res) => {
-        cors(res)
-        if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return }
+        if (!guard(req, res)) return
         try {
           const q = parseQuery(req.url)
           const sessionId = q.sessionId || defaultAgentId()
@@ -287,8 +286,7 @@ module.exports = {
       })
 
     route(['/quant/agents', '/quantapi/agents'], async (req, res) => {
-        cors(res)
-        if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return }
+        if (!guard(req, res)) return
         try {
           const roots = agents ? agents.roots() : []
           json(res, 200, { ok: true, rootIds: roots.map(function (a) { return a && a.id ? String(a.id) : null }).filter(Boolean), ts: Date.now() })

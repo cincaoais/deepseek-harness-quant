@@ -1,8 +1,10 @@
 @echo off
 REM Daily US / Bursa Malaysia run: update data, build decision cards, sync moomoo orders and fills
 REM (skipped in preview mode), print holdings and exit alerts, then ask the AI personas (skipped when
-REM no LLM key is set). Orders are only sent from the US / MY tab.  Usage: market_daily.cmd US
+REM no LLM key is set). Orders are only sent from /pitch.  Usage: market_daily.cmd US
 cd /d "%~dp0.."
+REM output redirected to a log file is cp1252 otherwise, which cannot encode the arrows the scripts print
+set PYTHONIOENCODING=utf-8
 set MARKET=%1
 if "%MARKET%"=="" set MARKET=US
 set PY=python
